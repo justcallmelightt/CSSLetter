@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="마음을 고르고, 편지지를 만들고, 링크로 전하는 온라인 편지 스튜디오 CSSLetter" />
-  <meta name="theme-color" content="#f5f5f7" />
+  <meta name="theme-color" content="#fffafd" />
   <meta name="referrer" content="no-referrer" />
   <meta property="og:title" content="CSSLetter — 마음을 디자인하는 편지" />
   <meta property="og:description" content="나만의 편지지에 마음을 쓰고, 읽기 링크로 전해보세요." />
@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/cssletter-mark.svg" />
   <script src="./tour-boot.js"></script>
   <link rel="preload" href="./assets/vendor/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="./style.css?v=20261029-countdown-size" />
+  <link rel="stylesheet" href="./style.css?v=20261203-colors-restored-1" />
   <title>CSSLetter — 마음을 디자인하는 편지</title>
 </head>
 <body>
@@ -30,6 +30,7 @@
         <span data-progress-step="3"><b>3</b>마음 전하기</span>
       </div>
       <div class="studio-header-actions">
+        <a class="locale-switch" data-locale-switch href="?lang=en" hreflang="en" aria-label="View in English">EN</a>
         <div class="tools-menu">
           <button id="toolsOpen" class="tools-entry" type="button" aria-expanded="false" aria-controls="toolsPanel"><i data-lucide="wrench" aria-hidden="true"></i><span>도구</span></button>
           <div id="toolsPanel" class="tools-panel" role="menu" hidden>
@@ -54,7 +55,7 @@
         </div>
 
         <section class="tab-panel is-active" id="templatesPanel" data-panel="templates">
-          <div class="template-list" role="radiogroup" aria-label="편지지 선택">
+          <div class="template-list" role="group" aria-label="편지지 선택">
             <button class="paper-option is-selected" type="button" data-template="cream" aria-pressed="true">
               <span class="paper-thumb cream-thumb"><i>가</i></span>
               <span><strong>소프트 크림</strong><small>따뜻하고 담백한 마음</small></span>
@@ -93,7 +94,7 @@
               <div><h2 id="savedPapersTitle">나의 편지지</h2></div>
               <b id="savedPapersCount">0</b>
             </div>
-            <div class="saved-paper-list" id="savedPaperList" role="radiogroup" aria-label="저장한 편지지"></div>
+            <div class="saved-paper-list" id="savedPaperList" role="group" aria-label="저장한 편지지"></div>
           </section>
         </section>
 
@@ -135,8 +136,8 @@
               <div class="recipient-row">
                 <label class="recipient-field"><span>To.</span><input id="recipient" maxlength="40" placeholder="받는 사람의 이름" autocomplete="off" /></label>
               </div>
-              <input class="title-field" id="letterTitle" maxlength="80" placeholder="편지의 제목을 적어주세요" autocomplete="off" />
-              <textarea class="body-field" id="letterBody" maxlength="5000" placeholder="천천히, 전하고 싶었던 마음을 적어보세요.&#10;&#10;사소한 안부도, 오래 품었던 이야기라도 좋아요."></textarea>
+              <input class="title-field" id="letterTitle" aria-label="편지 제목" maxlength="80" placeholder="편지의 제목을 적어주세요" autocomplete="off" />
+              <textarea class="body-field" id="letterBody" aria-label="편지 내용" maxlength="5000" placeholder="천천히, 전하고 싶었던 마음을 적어보세요.&#10;&#10;사소한 안부도, 오래 품었던 이야기라도 좋아요."></textarea>
               <label class="sender-field"><span>From.</span><input id="sender" maxlength="40" placeholder="보내는 사람" autocomplete="off" /></label>
             </div>
             <footer class="paper-footer"><span id="letterDate"></span><span>made with CSSLetter</span></footer>
@@ -155,7 +156,7 @@
       <span>✿</span><span>❀</span><span>✿</span><span>❀</span><span>✿</span><span>❀</span>
       <span>✿</span><span>❀</span><span>✿</span><span>❀</span><span>✿</span><span>❀</span>
     </div>
-    <header class="reader-header"><a class="brand" href="./"><img class="brand-mark" src="./assets/cssletter-mark.svg" alt="" width="48" height="34" /><span class="brand-name">CSSLetter</span></a><span>당신에게 도착한 편지</span></header>
+    <header class="reader-header"><a class="brand" href="./"><img class="brand-mark" src="./assets/cssletter-mark.svg" alt="" width="48" height="34" /><span class="brand-name">CSSLetter</span></a><div class="reader-header-actions"><span>당신에게 도착한 편지</span><a class="locale-switch" data-locale-switch href="?lang=en" hreflang="en" aria-label="View in English">EN</a></div></header>
     <div class="reader-intro" id="readerIntro">
       <section class="reader-locked" id="readerLocked" hidden aria-labelledby="lockedTitle">
         <div class="envelope" aria-hidden="true"><span></span><i data-lucide="heart"></i></div>
@@ -275,6 +276,8 @@
       <div class="welcome-meta"><span id="welcomeStep"></span><span>자동 재생</span></div>
       <div class="welcome-progress" aria-hidden="true"><i></i></div>
       <h2 id="welcomeTitle"></h2><p id="welcomeDescription"></p>
+      <button id="welcomeMore" class="welcome-more" type="button" aria-expanded="false" aria-controls="welcomeDetails">자세히 알아보기 <span aria-hidden="true">↗</span></button>
+      <div id="welcomeDetails" class="welcome-details" hidden><p id="welcomeDetailsText"></p></div>
       <nav aria-label="사용법 안내"><button id="welcomeSkip" type="button">건너뛰기</button><button id="welcomePrevious" type="button" disabled>이전</button><button id="welcomePause" type="button" aria-pressed="false">일시정지</button><button id="welcomeNext" type="button">다음</button></nav>
     </section>
     <button id="welcomeBegin" type="button" hidden><span>CSSLetter 시작하기</span><small>눌러서 마음을 전해보세요</small></button>
@@ -295,6 +298,7 @@
     <small class="account-privacy">로그인해도 편지와 편지지는 이 브라우저에만 저장됩니다. 계정으로 자동 업로드하지 않습니다.</small>
   </dialog>
   <script src="./assets/vendor/supabase-2.110.8.min.js"></script>
+  <script src="./i18n.js"></script>
   <script src="./studio-experience.js" defer></script>
   <script src="./assets/vendor/lucide-0.468.0.min.js"></script>
   <script src="./script.js?v=20261029-countdown-size"></script>

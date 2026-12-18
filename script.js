@@ -1,5 +1,13 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const { english, text: tr, date: formatLocaleDate } = window.cssletterI18n;
+const displayLetterDate = (value) => {
+  if (!english || !value) return value || "";
+  const koreanDate = /^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일$/.exec(value);
+  return koreanDate
+    ? formatLocaleDate(new Date(Number(koreanDate[1]), Number(koreanDate[2]) - 1, Number(koreanDate[3])), { year: "numeric", month: "long", day: "numeric" })
+    : value;
+};
 
 const templates = {
   cream: { paper: "#fffdf7", ink: "#282620", accent: "#111111", font: "batang", size: 18, leading: 1.9 },
@@ -40,7 +48,7 @@ const defaultState = {
   futureSelfBackup: null,
   unlockAt: null,
   style: { ...templates.cream },
-  date: new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric" }).format(new Date()),
+  date: formatLocaleDate(new Date(), { year: "numeric", month: "long", day: "numeric" }),
 };
 
 let state = loadDraft();
@@ -133,7 +141,7 @@ function renderCustomPapers() {
     apply.dataset.customPaperId = paper.id;
     apply.setAttribute("aria-pressed", String(activeCustomPaperId === paper.id && stylesMatch(state.style, paper.style)));
     apply.classList.toggle("is-selected", activeCustomPaperId === paper.id && stylesMatch(state.style, paper.style));
-    apply.innerHTML = `<span class="custom-paper-thumb" aria-hidden="true"><i>가</i></span><span><strong></strong><small>저장한 커스텀 편지지</small></span>`;
+    apply.innerHTML = `<span class="custom-paper-thumb" aria-hidden="true"><i>${tr("가")}</i></span><span><strong></strong><small>${tr("저장한 커스텀 편지지")}</small></span>`;
     apply.querySelector("strong").textContent = paper.name;
     const thumb = apply.querySelector(".custom-paper-thumb");
     thumb.style.setProperty("--thumb-paper", paper.style.paper);
@@ -144,7 +152,7 @@ function renderCustomPapers() {
     remove.type = "button";
     remove.className = "delete-saved-paper";
     remove.dataset.deleteCustomPaper = paper.id;
-    remove.setAttribute("aria-label", `${paper.name} 삭제`);
+    remove.setAttribute("aria-label", english ? `Delete ${paper.name}` : `${paper.name} 삭제`);
     remove.innerHTML = `<i data-lucide="trash-2" aria-hidden="true"></i>`;
     row.append(apply, remove);
     list.append(row);
@@ -155,16 +163,16 @@ function renderCustomPapers() {
 function saveCurrentPaper() {
   const nameInput = $("#customPaperName");
   const name = cleanString(nameInput.value, 24).trim();
-  if (!name) { nameInput.focus(); return showToast("편지지 이름을 적어주세요."); }
-  if (customPapers.length >= maxCustomPapers) return showToast(`편지지는 최대 ${maxCustomPapers}개까지 저장할 수 있어요.`);
+  if (!name) { nameInput.focus(); return showToast(tr("편지지 이름을 적어주세요.")); }
+  if (customPapers.length >= maxCustomPapers) return showToast(english ? `You can save up to ${maxCustomPapers} papers.` : `편지지는 최대 ${maxCustomPapers}개까지 저장할 수 있어요.`);
   const paper = { id: createLocalId(), name, style: { ...sanitizePaperStyle(state.style) }, createdAt: new Date().toISOString() };
   customPapers.unshift(paper);
   activeCustomPaperId = paper.id;
-  try { persistCustomPapers(); } catch { return showToast("이 브라우저에 편지지를 저장할 수 없어요."); }
+  try { persistCustomPapers(); } catch { return showToast(tr("이 브라우저에 편지지를 저장할 수 없어요.")); }
   nameInput.value = "";
   renderCustomPapers();
   setTab("templates");
-  showToast(`‘${name}’ 편지지를 저장했어요.`);
+  showToast(english ? `Saved “${name}”.` : `‘${name}’ 편지지를 저장했어요.`);
 }
 
 function sanitizeLetter(raw, { requireContent = false } = {}) {
@@ -219,13 +227,13 @@ function loadDraft() {
 
 function saveDraft() {
   clearTimeout(saveTimer);
-  $("#saveStatus").textContent = "저장 중…";
+  $("#saveStatus").textContent = tr("저장 중…");
   saveTimer = setTimeout(() => {
     try {
       localStorage.setItem("cssletter.draft", JSON.stringify(sanitizeLetter(state) || defaultState));
-      $("#saveStatus").textContent = "저장됨";
+      $("#saveStatus").textContent = tr("저장됨");
     } catch {
-      $("#saveStatus").textContent = "저장할 수 없음";
+      $("#saveStatus").textContent = tr("저장할 수 없음");
     }
   }, 350);
 }
@@ -266,7 +274,7 @@ function applyState() {
   $("#sender").value = state.sender;
   const futureSelfButton = $("#futureLetterStart");
   futureSelfButton.setAttribute("aria-pressed", String(state.futureSelf));
-  $("#letterDate").textContent = state.date;
+  $("#letterDate").textContent = displayLetterDate(state.date);
   setPaperStyle($("#letterPaper"), state.style, state.template);
   syncCustomControls();
   $$(".paper-option").forEach((button) => {
@@ -302,9 +310,9 @@ function scheduleDateFromNow(preset) {
 function startFutureLetter() {
   if (state.futureSelf) {
     const backup = state.futureSelfBackup;
-    if (state.recipient === "미래의 나") state.recipient = backup?.recipient || "";
-    if (state.sender === "오늘의 나") state.sender = backup?.sender || "";
-    if (state.title === "미래의 나에게" && backup?.title !== undefined) state.title = backup.title;
+    if (["미래의 나", "Future me"].includes(state.recipient)) state.recipient = backup?.recipient || "";
+    if (["오늘의 나", "Me today"].includes(state.sender)) state.sender = backup?.sender || "";
+    if (["미래의 나에게", "To my future self"].includes(state.title) && backup?.title !== undefined) state.title = backup.title;
     state.futureSelf = false;
     state.futureSelfBackup = null;
     state.unlockAt = null;
@@ -318,9 +326,9 @@ function startFutureLetter() {
     title: state.title,
   };
   state.futureSelf = true;
-  state.recipient = "미래의 나";
-  state.sender = "오늘의 나";
-  if (!state.title.trim()) state.title = "미래의 나에게";
+  state.recipient = english ? "Future me" : "미래의 나";
+  state.sender = english ? "Me today" : "오늘의 나";
+  if (!state.title.trim()) state.title = english ? "To my future self" : "미래의 나에게";
   state.unlockAt = null;
   applyState();
   saveDraft();
@@ -384,9 +392,9 @@ function showToast(message) {
 function showSpecialPaperPopup(template) {
   const popup = $("#specialPaperPopup");
   const details = template === "flower"
-    ? { title: "블룸 가든", description: "편지를 열면 꽃잎이 흐르는 배경 효과가 함께 보여요.", type: "flower" }
+    ? { title: tr("블룸 가든"), description: tr("편지를 열면 꽃잎이 흐르는 배경 효과가 함께 보여요."), type: "flower" }
     : template === "cute"
-      ? { title: "슈가 팝", description: "몽글몽글한 컬러 팝 배경 효과가 함께 보여요.", type: "cute" }
+      ? { title: tr("슈가 팝"), description: tr("몽글몽글한 컬러 팝 배경 효과가 함께 보여요."), type: "cute" }
       : null;
   clearTimeout(specialPopupTimer);
   if (!details) {
@@ -505,22 +513,22 @@ async function decodeLetter(value) {
 }
 
 function validateLetter() {
-  if (!state.recipient.trim()) { $("#recipient").focus(); showToast("받는 사람의 이름을 적어주세요."); return false; }
-  if (!state.body.trim()) { $("#letterBody").focus(); showToast("전하고 싶은 마음을 조금만 적어주세요."); return false; }
-  if (!state.sender.trim()) { $("#sender").focus(); showToast("보내는 사람의 이름을 적어주세요."); return false; }
+  if (!state.recipient.trim()) { $("#recipient").focus(); showToast(tr("받는 사람의 이름을 적어주세요.")); return false; }
+  if (!state.body.trim()) { $("#letterBody").focus(); showToast(tr("전하고 싶은 마음을 조금만 적어주세요.")); return false; }
+  if (!state.sender.trim()) { $("#sender").focus(); showToast(tr("보내는 사람의 이름을 적어주세요.")); return false; }
   return true;
 }
 
 function getShareBaseUrl() {
-  if (location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1") return productionShareUrl;
-  const url = new URL(location.href);
+  const url = new URL(location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1" ? productionShareUrl : location.href);
   url.hash = "";
   url.search = "";
+  if (english) url.searchParams.set("lang", "en");
   return url.href;
 }
 
 function createShareLink() {
-  if (!state.body.trim()) { $("#letterBody").focus(); return showToast("전하고 싶은 마음을 조금만 적어주세요."); }
+  if (!state.body.trim()) { $("#letterBody").focus(); return showToast(tr("전하고 싶은 마음을 조금만 적어주세요.")); }
   $("#linkSetup").hidden = false;
   $("#linkResult").hidden = true;
   prepareDeliveryStep();
@@ -530,8 +538,8 @@ function createShareLink() {
 
 function formatDeliverySummary(unlockAt) {
   return unlockAt
-    ? `${new Intl.DateTimeFormat("ko-KR", { dateStyle: "long", timeStyle: "short" }).format(new Date(unlockAt))}부터 열 수 있어요.`
-    : "링크를 받는 즉시 열 수 있어요.";
+    ? (english ? `Opens on ${formatLocaleDate(unlockAt)}.` : `${formatLocaleDate(unlockAt)}부터 열 수 있어요.`)
+    : tr("링크를 받는 즉시 열 수 있어요.");
 }
 
 function syncResultSchedule(unlockAt) {
@@ -550,11 +558,11 @@ async function updateGeneratedLink(unlockAt) {
   const result = $("#linkResult");
   result.setAttribute("aria-busy", "true");
   state.unlockAt = unlockAt;
-  state.date = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric" }).format(new Date());
+  state.date = formatLocaleDate(new Date(), { year: "numeric", month: "long", day: "numeric" });
   const encoded = await encodeLetter(state);
   result.removeAttribute("aria-busy");
   if (!encoded) {
-    showToast("편지 링크를 만들 수 없어요. 내용을 조금 줄여주세요.");
+    showToast(tr("편지 링크를 만들 수 없어요. 내용을 조금 줄여주세요."));
     return false;
   }
   $("#shareLink").value = `${getShareBaseUrl()}#letter=${encoded}`;
@@ -592,12 +600,12 @@ function downloadCalendarReminder() {
   const unlockTime = Date.parse(state.unlockAt || "");
   const link = $("#shareLink").value;
   if (!Number.isFinite(unlockTime) || unlockTime <= Date.now() || !link) {
-    return showToast("먼저 미래에 열리는 편지 링크를 만들어주세요.");
+    return showToast(tr("먼저 미래에 열리는 편지 링크를 만들어주세요."));
   }
   const start = new Date(unlockTime);
   const end = new Date(unlockTime + 10 * 60 * 1000);
   const toICSDate = (date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const eventTitle = `${state.recipient || "미래의 나"}에게 쓴 편지 열어보기`;
+  const eventTitle = english ? `Open your letter to ${state.recipient || "Future me"}` : `${state.recipient || "미래의 나"}에게 쓴 편지 열어보기`;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -609,7 +617,7 @@ function downloadCalendarReminder() {
     `DTSTART:${toICSDate(start)}`,
     `DTEND:${toICSDate(end)}`,
     `SUMMARY:${escapeICalendarText(eventTitle)}`,
-    `DESCRIPTION:${escapeICalendarText("오늘의 내가 남긴 편지가 열리는 날이에요. 링크를 열어 편지를 확인해보세요.")}`,
+    `DESCRIPTION:${escapeICalendarText(tr("오늘의 내가 남긴 편지가 열리는 날이에요. 링크를 열어 편지를 확인해보세요."))}`,
     `URL:${link}`,
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
@@ -628,7 +636,7 @@ function downloadCalendarReminder() {
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-  showToast("캘린더 알림 파일을 받았어요. 일정 앱에 추가해 주세요.");
+  showToast(tr("캘린더 알림 파일을 받았어요. 일정 앱에 추가해 주세요."));
 }
 
 async function finalizeShareLink() {
@@ -644,11 +652,11 @@ async function finalizeShareLink() {
   }
   if (deliveryChoice !== "now" && !safeUnlockAt) {
     $("#shareUnlockAt").focus();
-    return showToast(`공개 시각은 ${maxScheduleYears}년 안으로 선택해 주세요.`);
+    return showToast(english ? `Choose a date within ${maxScheduleYears} years.` : `공개 시각은 ${maxScheduleYears}년 안으로 선택해 주세요.`);
   }
   if (safeUnlockAt && Date.parse(safeUnlockAt) <= Date.now()) {
     $("#shareUnlockAt").focus();
-    return showToast("현재보다 뒤의 공개 시각을 선택해 주세요.");
+    return showToast(tr("현재보다 뒤의 공개 시각을 선택해 주세요."));
   }
   if (!await updateGeneratedLink(safeUnlockAt)) return;
   syncResultSchedule(safeUnlockAt);
@@ -663,7 +671,7 @@ async function toggleResultSchedule(event) {
   options.hidden = !enabled;
   if (!enabled) {
     await updateGeneratedLink(null);
-    showToast("지금 바로 열리는 링크로 바꿨어요.");
+    showToast(tr("지금 바로 열리는 링크로 바꿨어요."));
     return;
   }
   const input = $("#resultUnlockAt");
@@ -675,7 +683,7 @@ async function toggleResultSchedule(event) {
   input.value = toLocalDateTimeValue(fallback);
   await updateGeneratedLink(fallback);
   input.focus({ preventScroll: true });
-  showToast("나중에 열리는 링크로 바꿨어요.");
+  showToast(tr("나중에 열리는 링크로 바꿨어요."));
 }
 
 async function updateResultSchedule(event) {
@@ -683,30 +691,30 @@ async function updateResultSchedule(event) {
   const safeUnlockAt = Number.isFinite(chosen.getTime()) ? cleanUnlockAt(chosen.toISOString()) : null;
   if (!safeUnlockAt || Date.parse(safeUnlockAt) <= Date.now()) {
     event.target.focus();
-    return showToast("현재보다 뒤의 공개 시각을 선택해 주세요.");
+    return showToast(tr("현재보다 뒤의 공개 시각을 선택해 주세요."));
   }
   await updateGeneratedLink(safeUnlockAt);
-  showToast("편지가 열리는 날짜를 바꿨어요.");
+  showToast(tr("편지가 열리는 날짜를 바꿨어요."));
 }
 
 function renderPreview() {
   const mini = $("#miniLetter");
   setPaperStyle(mini, state.style, state.template);
-  $("#miniTo").textContent = `To. ${state.recipient || "받는 사람"}`;
-  $("#miniTitle").textContent = state.title || "마음을 담은 편지";
-  $("#miniBody").textContent = state.body || "아직 편지 내용이 없어요.";
-  $("#miniFrom").textContent = `From. ${state.sender || "보내는 사람"}`;
+  $("#miniTo").textContent = `To. ${state.recipient || tr("받는 사람")}`;
+  $("#miniTitle").textContent = state.title || tr("마음을 담은 편지");
+  $("#miniBody").textContent = state.body || tr("아직 편지 내용이 없어요.");
+  $("#miniFrom").textContent = `From. ${state.sender || tr("보내는 사람")}`;
   openModal("#previewModal");
 }
 
 function populateReaderLetter(letter) {
-  $("#introRecipient").textContent = letter.recipient || "당신";
-  $("#introSender").textContent = letter.sender || "누군가";
-  $("#readRecipient").textContent = letter.recipient || "당신";
-  $("#readTitle").textContent = letter.title || "마음을 담은 편지";
+  $("#introRecipient").textContent = letter.recipient || tr("당신");
+  $("#introSender").textContent = letter.sender || tr("누군가");
+  $("#readRecipient").textContent = letter.recipient || tr("당신");
+  $("#readTitle").textContent = letter.title || tr("마음을 담은 편지");
   $("#readBody").textContent = letter.body || "";
-  $("#readSender").textContent = letter.sender || "누군가";
-  $("#readDate").textContent = letter.date || "";
+  $("#readSender").textContent = letter.sender || tr("누군가");
+  $("#readDate").textContent = displayLetterDate(letter.date);
   setPaperStyle($("#readerPaper"), letter.style || templates.cream, letter.template in templates ? letter.template : "cream");
 }
 
@@ -755,10 +763,10 @@ function setCountdownValue(name, value, animate) {
 }
 
 function notifyLetterArrival(letter) {
-  showToast("이제 편지를 열어볼 수 있어요.");
+  showToast(tr("이제 편지를 열어볼 수 있어요."));
   if (!("Notification" in window) || Notification.permission !== "granted") return;
-  const notification = new Notification("CSSLetter · 편지가 열렸어요", {
-    body: `${letter.recipient || "당신"}님에게 도착한 편지를 지금 열어보세요.`,
+  const notification = new Notification(tr("CSSLetter · 편지가 열렸어요"), {
+    body: english ? `Your letter to ${letter.recipient || "you"} is ready to open.` : `${letter.recipient || "당신"}님에게 도착한 편지를 지금 열어보세요.`,
     icon: "./assets/og-v4.png",
     tag: `cssletter-${letter.unlockAt || letter.date}`,
   });
@@ -788,7 +796,7 @@ function startReaderCountdown(letter) {
     setCountdownValue("hours", hours, animate);
     setCountdownValue("minutes", minutes, animate);
     setCountdownValue("seconds", seconds, animate);
-    $("#arrivalCountdown").setAttribute("aria-label", `편지가 열리기까지 ${days}일 ${hours}시간 ${minutes}분 ${seconds}초`);
+    $("#arrivalCountdown").setAttribute("aria-label", english ? `Letter opens in ${days} days, ${hours} hours, ${minutes} minutes and ${seconds} seconds` : `편지가 열리기까지 ${days}일 ${hours}시간 ${minutes}분 ${seconds}초`);
   };
   update(false);
   readerCountdownTimer = setInterval(update, 250);
@@ -799,20 +807,20 @@ async function enableArrivalNotification() {
   const note = $("#notificationNote");
   if (!("Notification" in window)) {
     button.hidden = true;
-    note.textContent = "이 브라우저에서는 알림을 지원하지 않아요. 페이지의 카운터는 계속 작동해요.";
+    note.textContent = tr("이 브라우저에서는 알림을 지원하지 않아요. 페이지의 카운터는 계속 작동해요.");
     return;
   }
   try {
     const permission = await Notification.requestPermission();
     if (permission === "granted") {
       button.classList.add("is-enabled");
-      button.querySelector("span").textContent = "알림을 준비했어요";
-      note.textContent = "이 페이지를 열어 둔 동안 편지가 열리면 알려드릴게요.";
+      button.querySelector("span").textContent = tr("알림을 준비했어요");
+      note.textContent = tr("이 페이지를 열어 둔 동안 편지가 열리면 알려드릴게요.");
     } else {
-      note.textContent = "알림이 허용되지 않았어요. 카운터가 끝나면 화면에서 바로 알려드려요.";
+      note.textContent = tr("알림이 허용되지 않았어요. 카운터가 끝나면 화면에서 바로 알려드려요.");
     }
   } catch {
-    note.textContent = "알림을 켤 수 없어요. 카운터가 끝나면 화면에서 바로 알려드려요.";
+    note.textContent = tr("알림을 켤 수 없어요. 카운터가 끝나면 화면에서 바로 알려드려요.");
   }
 }
 
@@ -830,15 +838,15 @@ function renderReader(letter) {
   $("#readerLocked").hidden = !isLocked;
   $("#readerArrival").hidden = isLocked;
   if (isLocked) {
-    $("#lockedRecipient").textContent = letter.recipient || "당신";
-    $("#lockedSender").textContent = letter.sender || "누군가";
+    $("#lockedRecipient").textContent = letter.recipient || tr("당신");
+    $("#lockedSender").textContent = letter.sender || tr("누군가");
     $("#unlockAtLabel").dateTime = letter.unlockAt;
-    $("#unlockAtLabel").textContent = new Intl.DateTimeFormat("ko-KR", { dateStyle: "long", timeStyle: "short" }).format(new Date(letter.unlockAt));
+    $("#unlockAtLabel").textContent = formatLocaleDate(letter.unlockAt);
     startReaderCountdown(letter);
   } else {
     populateReaderLetter(letter);
   }
-  document.title = `${letter.recipient || "당신"}에게 도착한 편지 — CSSLetter`;
+  document.title = english ? `A letter for ${letter.recipient || "you"} — CSSLetter` : `${letter.recipient || "당신"}에게 도착한 편지 — CSSLetter`;
 }
 
 function initEditor() {
@@ -884,18 +892,18 @@ function initEditor() {
       applyState();
       animateLetterPaperChange();
       saveDraft();
-      showToast(`‘${paper.name}’ 편지지를 적용했어요.`);
+      showToast(english ? `Applied “${paper.name}”.` : `‘${paper.name}’ 편지지를 적용했어요.`);
       return;
     }
     const deleteButton = event.target.closest("[data-delete-custom-paper]");
     if (!deleteButton) return;
     const paper = customPapers.find((item) => item.id === deleteButton.dataset.deleteCustomPaper);
-    if (!paper || !confirm(`‘${paper.name}’ 편지지를 삭제할까요?`)) return;
+    if (!paper || !confirm(english ? `Delete “${paper.name}”?` : `‘${paper.name}’ 편지지를 삭제할까요?`)) return;
     customPapers = customPapers.filter((item) => item.id !== paper.id);
     if (activeCustomPaperId === paper.id) activeCustomPaperId = null;
-    try { persistCustomPapers(); } catch { return showToast("편지지 목록을 변경할 수 없어요."); }
+    try { persistCustomPapers(); } catch { return showToast(tr("편지지 목록을 변경할 수 없어요.")); }
     renderCustomPapers();
-    showToast("편지지를 삭제했어요.");
+    showToast(tr("편지지를 삭제했어요."));
   });
 
   const colorInputs = { paperColor: "paper", inkColor: "ink", accentColor: "accent" };
@@ -913,12 +921,12 @@ function initEditor() {
   $("#lineHeight").addEventListener("input", (event) => { activeCustomPaperId = null; state.template = "custom"; state.style.leading = Number(event.target.value); $("#lineHeightValue").textContent = state.style.leading; setPaperStyle($("#letterPaper"), state.style); renderCustomPapers(); saveDraft(); });
 
   $("#clearLetter").addEventListener("click", () => {
-    if (!state.recipient && !state.title && !state.body && !state.sender) return showToast("이미 깨끗한 편지예요.");
-    if (!confirm("작성한 편지 내용을 모두 지울까요?")) return;
+    if (!state.recipient && !state.title && !state.body && !state.sender) return showToast(tr("이미 깨끗한 편지예요."));
+    if (!confirm(tr("작성한 편지 내용을 모두 지울까요?"))) return;
     state = structuredClone(defaultState);
     applyState();
     localStorage.removeItem("cssletter.draft");
-    showToast("새 편지를 준비했어요.");
+    showToast(tr("새 편지를 준비했어요."));
   });
   $("#togglePreview").addEventListener("click", renderPreview);
   $("#createLinkTop").addEventListener("click", createShareLink);
@@ -938,22 +946,22 @@ function initEditor() {
   $("#copyLink").addEventListener("click", async () => {
     const link = $("#shareLink").value;
     try { await navigator.clipboard.writeText(link); } catch { $("#shareLink").select(); document.execCommand("copy"); }
-    $("#copyLink span").textContent = "복사됨";
-    showToast("읽기 링크를 복사했어요.");
-    setTimeout(() => { $("#copyLink span").textContent = "복사"; }, 1800);
+    $("#copyLink span").textContent = tr("복사됨");
+    showToast(tr("읽기 링크를 복사했어요."));
+    setTimeout(() => { $("#copyLink span").textContent = tr("복사"); }, 1800);
   });
   $("#shareNative").addEventListener("click", async () => {
     const link = $("#shareLink").value;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "CSSLetter", text: `${state.recipient}님에게 보내는 편지`, url: link });
+        await navigator.share({ title: "CSSLetter", text: english ? `A letter for ${state.recipient}` : `${state.recipient}님에게 보내는 편지`, url: link });
         return;
       } catch (error) {
         if (error?.name === "AbortError") return;
       }
     }
     try { await navigator.clipboard.writeText(link); } catch { $("#shareLink").select(); document.execCommand("copy"); }
-    showToast("공유 링크를 복사했어요.");
+    showToast(tr("공유 링크를 복사했어요."));
   });
   $("#openSharedLetter").addEventListener("click", () => {
     try {
@@ -966,7 +974,7 @@ function initEditor() {
       if (opened) opened.opener = null;
       else location.assign(target.href);
     } catch {
-      showToast("안전한 CSSLetter 링크가 아니에요.");
+      showToast(tr("안전한 CSSLetter 링크가 아니에요."));
     }
   });
 }
@@ -993,7 +1001,7 @@ async function bootstrap() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
   } else {
-    if (sharedValue) showToast("편지 링크가 올바르지 않아요. 새 편지를 작성해 주세요.");
+    if (sharedValue) showToast(tr("편지 링크가 올바르지 않아요. 새 편지를 작성해 주세요."));
     initEditor();
   }
 

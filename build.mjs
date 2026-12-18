@@ -8,6 +8,7 @@ const sourceFiles = [
   ["/index.html", "index.html", "text/html; charset=utf-8", "text"],
   ["/style.css", "style.css", "text/css; charset=utf-8", "text"],
   ["/script.js", "script.js", "text/javascript; charset=utf-8", "text"],
+  ["/i18n.js", "i18n.js", "text/javascript; charset=utf-8", "text"],
   ["/studio-experience.js", "studio-experience.js", "text/javascript; charset=utf-8", "text"],
   ["/tour-boot.js", "tour-boot.js", "text/javascript; charset=utf-8", "text"],
   ["/assets/vendor/supabase-2.110.8.min.js", "assets/vendor/supabase-2.110.8.min.js", "text/javascript; charset=utf-8", "text"],
@@ -75,6 +76,7 @@ await writeFile(join(output, "server", "index.js"), worker);
 await cp(join(root, "index.html"), join(output, "static", "index.html"));
 await cp(join(root, "style.css"), join(output, "static", "style.css"));
 await cp(join(root, "script.js"), join(output, "static", "script.js"));
+await cp(join(root, "i18n.js"), join(output, "static", "i18n.js"));
 await cp(join(root, "studio-experience.js"), join(output, "static", "studio-experience.js"));
 await cp(join(root, "tour-boot.js"), join(output, "static", "tour-boot.js"));
 await cp(join(root, "assets/vendor/supabase-2.110.8.min.js"), join(output, "static/assets/vendor/supabase-2.110.8.min.js"));

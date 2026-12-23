@@ -4,7 +4,7 @@
   const tr = window.cssletterI18n.text;
   const english = window.cssletterI18n.english;
   // Readers receive the letter directly, without onboarding or authentication requests.
-  if (location.hash.startsWith('#letter=')) return;
+  if (/^#(?:letter|l)=/.test(location.hash)) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const tour = byId('studioWelcome');
   const begin = byId('welcomeBegin');
@@ -19,7 +19,7 @@
     '기본 편지지와 특별 편지지 중에서 고를 수 있어요. 직접 스타일링에서는 종이색, 글자색, 글자 크기와 줄 간격을 바꿀 수 있고, 마음에 드는 설정은 이 브라우저의 나의 편지지로 저장할 수 있어요.',
     '받는 사람, 제목, 본문, 보내는 사람을 적어보세요. 초안은 이 브라우저에 자동 저장되므로 같은 기기와 브라우저에서 다시 이어 쓸 수 있어요. 브라우저 데이터를 지우면 초안도 사라질 수 있어요.',
     '미리보기는 보내기 전에 편지의 모양과 내용을 점검하는 화면이에요. 이름과 제목, 본문을 다시 읽고 전달하고 싶은 마음이 맞는지 확인해 보세요.',
-    '링크를 만든 뒤 복사하거나 공유할 수 있어요. 이 버전은 편지 내용을 링크에 담으며, 링크 자체가 암호화된 비밀 저장소는 아니에요. 링크를 가진 사람은 다른 사람에게도 전달할 수 있으므로 민감한 정보는 적지 마세요.'
+    '링크를 만든 뒤 복사하거나 공유할 수 있어요. 편지는 암호화해 90일 동안 보관하고, 저장할 수 없을 때는 내용을 링크에 직접 담아요. 링크를 가진 사람은 누구나 읽을 수 있으므로 민감한 정보는 적지 마세요.'
   ];
   let index = 0, timer, frame, savedScroll = 0, previousFocus, paused = false, remaining = STEP_DURATION, started = 0;
   let detailsOpen = false;

@@ -37,6 +37,10 @@ const productionShareUrl = "https://cssletter.vercel.app/";
 const customPapersKey = "cssletter.customPapers.v1";
 const maxCustomPapers = 12;
 const maxScheduleYears = 10;
+const letterStoreUrl = "https://rfvgrpnchibvprabirjh.supabase.co/rest/v1/rpc/";
+const letterStoreKey = "sb_publishable_QYn9-kCwNx1ojBuFvfO4gg_2IPmaQSh";
+const shortLinkPattern = /^([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{43})$/;
+const maxShortLinkScheduleDays = 370;
 
 const defaultState = {
   template: "cream",
@@ -60,6 +64,8 @@ let specialPopupTimer;
 let readerCountdownTimer;
 let deliveryChoice = "now";
 let letterPaperAnimation = null;
+let linkRequest = 0;
+let lastShortLink = null;
 
 function cleanString(value, maxLength) {
   return typeof value === "string" ? value.slice(0, maxLength) : "";
@@ -512,6 +518,84 @@ async function decodeLetter(value) {
   }
 }
 
+function randomBytes(length) {
+  return crypto.getRandomValues(new Uint8Array(length));
+}
+
+function importLetterKey(bytes, usage) {
+  return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, [usage]);
+}
+
+// 편지 번호를 함께 인증해, 저장된 암호문이 다른 편지 자리로 바뀌면 열리지 않게 한다.
+function letterCipher(id, iv) {
+  return { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(id) };
+}
+
+async function encryptLetter(id, encoded) {
+  const keyBytes = randomBytes(32);
+  const iv = randomBytes(12);
+  const key = await importLetterKey(keyBytes, "encrypt");
+  const cipher = new Uint8Array(await crypto.subtle.encrypt(letterCipher(id, iv), key, new TextEncoder().encode(encoded)));
+  const payload = new Uint8Array(iv.length + cipher.length);
+  payload.set(iv);
+  payload.set(cipher, iv.length);
+  return { payload: bytesToBase64Url(payload), key: bytesToBase64Url(keyBytes) };
+}
+
+async function decryptLetter(id, payloadValue, keyValue) {
+  const payload = base64UrlToBytes(payloadValue);
+  const key = await importLetterKey(base64UrlToBytes(keyValue), "decrypt");
+  const plain = await crypto.subtle.decrypt(letterCipher(id, payload.slice(0, 12)), key, payload.slice(12));
+  return new TextDecoder("utf-8", { fatal: true }).decode(plain);
+}
+
+async function callLetterStore(name, body, timeout) {
+  const response = await fetch(`${letterStoreUrl}${name}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: letterStoreKey },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (!response.ok) throw new Error(`Letter store responded with ${response.status}`);
+  return response.json();
+}
+
+// 저장할 수 없으면 null을 돌려주고, 호출한 쪽에서 내용을 담은 긴 링크를 만든다.
+async function createShortLink(encoded, unlockAt) {
+  if (lastShortLink?.encoded === encoded) return lastShortLink;
+  const latest = Date.now() + maxShortLinkScheduleDays * 24 * 60 * 60 * 1000;
+  if (!window.crypto?.subtle || (unlockAt && Date.parse(unlockAt) > latest)) return null;
+  try {
+    const id = bytesToBase64Url(randomBytes(12));
+    const { payload, key } = await encryptLetter(id, encoded);
+    const result = await callLetterStore("cssletter_store_letter", { p_id: id, p_payload: payload, p_unlock_at: unlockAt || null }, 5000);
+    if (result?.status !== "ok") return null;
+    lastShortLink = { encoded, hash: `#l=${id}.${key}`, expiresAt: result.expiresAt };
+    return lastShortLink;
+  } catch {
+    return null;
+  }
+}
+
+async function readShortLink(value) {
+  const match = shortLinkPattern.exec(value);
+  if (!match) return { status: "invalid" };
+  const [, id, key] = match;
+  let payload;
+  try {
+    payload = await callLetterStore("cssletter_read_letter", { p_id: id }, 10000);
+  } catch {
+    return { status: "offline" };
+  }
+  if (typeof payload !== "string") return { status: "missing" };
+  try {
+    const letter = await decodeLetter(await decryptLetter(id, payload, key));
+    return letter ? { status: "ok", letter } : { status: "invalid" };
+  } catch {
+    return { status: "invalid" };
+  }
+}
+
 function validateLetter() {
   if (!state.recipient.trim()) { $("#recipient").focus(); showToast(tr("받는 사람의 이름을 적어주세요.")); return false; }
   if (!state.body.trim()) { $("#letterBody").focus(); showToast(tr("전하고 싶은 마음을 조금만 적어주세요.")); return false; }
@@ -554,18 +638,35 @@ function syncResultSchedule(unlockAt) {
   $("#calendarReminder").hidden = !unlockAt;
 }
 
+function setLinkBusy(busy) {
+  $("#linkResult").setAttribute("aria-busy", String(busy));
+  ["#finalizeShareLink", "#copyLink", "#shareNative", "#openSharedLetter", "#downloadCalendarReminder"].forEach((id) => { $(id).disabled = busy; });
+}
+
+function formatStorageNote(shortLink) {
+  if (!shortLink) return tr("편지 내용은 링크 안에 저장돼요. 비밀번호나 민감한 개인정보는 적지 마세요.");
+  const until = formatLocaleDate(shortLink.expiresAt, { year: "numeric", month: "long", day: "numeric" });
+  return english
+    ? `Your letter is stored encrypted and can be opened until ${until}. Anyone with the link can read it.`
+    : `편지는 암호화해 보관하고 ${until}까지 열 수 있어요. 링크를 가진 사람은 누구나 읽을 수 있어요.`;
+}
+
 async function updateGeneratedLink(unlockAt) {
-  const result = $("#linkResult");
-  result.setAttribute("aria-busy", "true");
+  const request = ++linkRequest;
+  setLinkBusy(true);
+  $("#shareLink").value = "";
   state.unlockAt = unlockAt;
   state.date = formatLocaleDate(new Date(), { year: "numeric", month: "long", day: "numeric" });
   const encoded = await encodeLetter(state);
-  result.removeAttribute("aria-busy");
+  const shortLink = encoded ? await createShortLink(encoded, unlockAt) : null;
+  if (request !== linkRequest) return false;
+  setLinkBusy(false);
   if (!encoded) {
     showToast(tr("편지 링크를 만들 수 없어요. 내용을 조금 줄여주세요."));
     return false;
   }
-  $("#shareLink").value = `${getShareBaseUrl()}#letter=${encoded}`;
+  $("#shareLink").value = `${getShareBaseUrl()}${shortLink ? shortLink.hash : `#letter=${encoded}`}`;
+  $("#linkStorageNote").textContent = formatStorageNote(shortLink);
   $("#linkRecipient").textContent = state.recipient;
   $("#linkDeliverySummary").textContent = formatDeliverySummary(unlockAt);
   $("#calendarReminder").hidden = !unlockAt;
@@ -670,7 +771,7 @@ async function toggleResultSchedule(event) {
   const options = $("#resultScheduleOptions");
   options.hidden = !enabled;
   if (!enabled) {
-    await updateGeneratedLink(null);
+    if (!await updateGeneratedLink(null)) return;
     showToast(tr("지금 바로 열리는 링크로 바꿨어요."));
     return;
   }
@@ -681,7 +782,7 @@ async function toggleResultSchedule(event) {
     ? state.unlockAt
     : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   input.value = toLocalDateTimeValue(fallback);
-  await updateGeneratedLink(fallback);
+  if (!await updateGeneratedLink(fallback)) return;
   input.focus({ preventScroll: true });
   showToast(tr("나중에 열리는 링크로 바꿨어요."));
 }
@@ -693,7 +794,7 @@ async function updateResultSchedule(event) {
     event.target.focus();
     return showToast(tr("현재보다 뒤의 공개 시각을 선택해 주세요."));
   }
-  await updateGeneratedLink(safeUnlockAt);
+  if (!await updateGeneratedLink(safeUnlockAt)) return;
   showToast(tr("편지가 열리는 날짜를 바꿨어요."));
 }
 
@@ -969,7 +1070,7 @@ function initEditor() {
       const production = new URL(productionShareUrl);
       const isCurrentPage = target.origin === location.origin && target.pathname === location.pathname;
       const isProductionPage = target.origin === production.origin && target.pathname === production.pathname;
-      if ((!isCurrentPage && !isProductionPage) || !target.hash.startsWith("#letter=")) throw new Error("Invalid share URL");
+      if ((!isCurrentPage && !isProductionPage) || !/^#(?:letter|l)=/.test(target.hash)) throw new Error("Invalid share URL");
       const opened = window.open(target.href, "_blank");
       if (opened) opened.opener = null;
       else location.assign(target.href);
@@ -989,9 +1090,41 @@ function initCommon() {
   window.lucide?.createIcons();
 }
 
+function showLetterStatus(status) {
+  const messages = {
+    loading: ["편지를 가져오고 있어요.", "잠시만 기다려 주세요."],
+    offline: ["편지를 불러오지 못했어요.", "인터넷 연결을 확인하고 다시 시도해 주세요."],
+    missing: ["편지를 찾을 수 없어요.", "보관 기간이 지났거나 링크가 잘못됐어요."],
+    invalid: ["편지를 열 수 없어요.", "링크가 중간에 잘렸을 수 있어요. 보낸 사람에게 다시 받아 주세요."],
+  };
+  const [title, description] = messages[status];
+  $("#editorApp").hidden = true;
+  $("#letterStatus").hidden = false;
+  $("#letterStatusTitle").textContent = tr(title);
+  $("#letterStatusDescription").textContent = tr(description);
+  $("#letterStatusRetry").hidden = status !== "offline";
+  $("#letterStatusHome").hidden = status === "loading";
+}
+
+async function loadShortLetter(value) {
+  showLetterStatus("loading");
+  const { status, letter } = await readShortLink(value);
+  if (status !== "ok") {
+    showLetterStatus(status);
+    return null;
+  }
+  $("#letterStatus").hidden = true;
+  return letter;
+}
+
 async function bootstrap() {
+  const shortValue = location.hash.startsWith("#l=") ? location.hash.slice(3) : "";
   const sharedValue = location.hash.startsWith("#letter=") ? location.hash.slice(8) : "";
-  const sharedLetter = sharedValue ? await decodeLetter(sharedValue) : null;
+  if (shortValue) {
+    $("#letterStatusRetry").addEventListener("click", () => location.reload());
+    $("#letterStatusHome").addEventListener("click", () => location.assign(`${location.pathname}${location.search}`));
+  }
+  const sharedLetter = shortValue ? await loadShortLetter(shortValue) : sharedValue ? await decodeLetter(sharedValue) : null;
 
   if (sharedLetter) {
     renderReader(sharedLetter);
@@ -1000,7 +1133,7 @@ async function bootstrap() {
       $("#readerLetterWrap").hidden = false;
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
-  } else {
+  } else if (!shortValue) {
     if (sharedValue) showToast(tr("편지 링크가 올바르지 않아요. 새 편지를 작성해 주세요."));
     initEditor();
   }

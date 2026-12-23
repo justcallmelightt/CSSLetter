@@ -1340,3 +1340,12 @@ body { font-weight: 500; }
 @media (prefers-reduced-motion: reduce) {
   .paper-option, .tab, .workbench-actions button, .mobile-create { transition-property: opacity, background-color, color !important; transition-duration: .15s !important; }
 }
+
+.letter-status { display: flex; min-height: 100svh; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; background: #f5f5f7; text-align: center; }
+.letter-status[hidden] { display: none; }
+.letter-status h1 { margin: 0 0 12px; font-size: clamp(26px, 5vw, 38px); font-weight: 620; line-height: 1.2; letter-spacing: -.045em; }
+.letter-status p { max-width: 32ch; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; word-break: keep-all; }
+.letter-status-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 24px; }
+.letter-status-actions button { min-height: 44px; padding: 0 20px; border-radius: 10px; font-size: 14px; }
+.letter-status-actions button[hidden] { display: none; }
+.link-card button:disabled { opacity: .5; cursor: default; }

@@ -151,6 +151,15 @@
     </main>
   </div>
 
+  <section class="letter-status" id="letterStatus" role="status" aria-live="polite" hidden>
+    <h1 id="letterStatusTitle">편지를 가져오고 있어요.</h1>
+    <p id="letterStatusDescription">잠시만 기다려 주세요.</p>
+    <div class="letter-status-actions">
+      <button id="letterStatusRetry" class="primary-action" type="button" hidden>다시 시도</button>
+      <button id="letterStatusHome" class="secondary-action" type="button" hidden>새 편지 쓰기</button>
+    </div>
+  </section>
+
   <section class="reader" id="readerApp" hidden>
     <div class="reader-petals" aria-hidden="true">
       <span>✿</span><span>❀</span><span>✿</span><span>❀</span><span>✿</span><span>❀</span>
@@ -230,7 +239,7 @@
             <button type="button" data-schedule-preset="1year">1년 뒤</button>
           </div>
           <input id="shareUnlockAt" type="datetime-local" />
-          <p><i data-lucide="info" aria-hidden="true"></i><span>위에서 날짜와 시간을 직접 선택할 수도 있어요. 지정한 시각 전까지 받는 화면에서 내용을 숨기지만, 링크 자체를 암호화하지는 않아요.</span></p>
+          <p><i data-lucide="info" aria-hidden="true"></i><span>위에서 날짜와 시간을 직접 선택할 수도 있어요. 지정한 시각 전까지 받는 화면에서 내용을 숨기지만, 링크를 가진 사람이 기술적으로 미리 볼 수는 있어요.</span></p>
         </div>
         <button id="finalizeShareLink" class="finalize-link" type="button"><span>읽기 링크 만들기</span><i data-lucide="arrow-right"></i></button>
       </div>
@@ -253,7 +262,7 @@
           </div>
         </section>
         <label class="link-field"><input id="shareLink" readonly /><button id="copyLink" type="button"><i data-lucide="copy"></i><span>복사</span></button></label>
-        <small class="link-security-note"><i data-lucide="shield-alert"></i><span>편지 내용은 링크 안에 저장돼요. 비밀번호나 민감한 개인정보는 적지 마세요.</span></small>
+        <small class="link-security-note"><i data-lucide="shield-alert"></i><span id="linkStorageNote">편지 내용은 링크 안에 저장돼요. 비밀번호나 민감한 개인정보는 적지 마세요.</span></small>
         <div class="link-actions"><button id="shareNative" class="primary-action" type="button"><i data-lucide="share-2"></i> 공유하기</button><button id="openSharedLetter" class="secondary-action" type="button">받는 화면 확인 <i data-lucide="arrow-up-right"></i></button><button class="secondary-action" type="button" data-close-modal>편지 더 다듬기</button></div>
         <section class="calendar-reminder" id="calendarReminder" hidden aria-labelledby="calendarReminderTitle">
           <div><strong id="calendarReminderTitle">그날 잊지 않도록 알림 받기</strong><small>캘린더 일정 파일에 편지 링크가 포함돼요.</small></div>
